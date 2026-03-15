@@ -1,0 +1,17 @@
+comfyui:
+    base_path: /ComfyUI/
+    is_default: true
+    checkpoints: models/checkpoints/
+    clip: models/clip/
+    configs: models/configs/
+    controlnet: models/controlnet/
+    embeddings: models/embeddings/
+    upscale_models: models/upscale_models/
+
+runpod_volume:
+    base_path: /runpod-volume/
+    diffusion_models: models/diffusion_models/
+    loras: models/loras/
+    clip_vision: models/clip_vision/
+    vae: models/vae/
+    text_encoders: models/text_encoders/

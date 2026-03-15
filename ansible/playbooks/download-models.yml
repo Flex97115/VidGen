@@ -1,0 +1,68 @@
+---
+- name: Download models to Network Volume
+  hosts: vidgen-setup
+  gather_facts: false
+
+  vars:
+    model_path: /runpod-volume/models
+
+  tasks:
+    - name: Wait for SSH to be available
+      wait_for_connection:
+        timeout: 300
+        delay: 10
+
+    - name: Create model directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ model_path }}/diffusion_models"
+        - "{{ model_path }}/loras"
+        - "{{ model_path }}/clip_vision"
+        - "{{ model_path }}/vae"
+        - "{{ model_path }}/text_encoders"
+
+    - name: Check disk space
+      shell: df -h /runpod-volume
+      register: disk_space
+    - debug:
+        msg: "{{ disk_space.stdout_lines }}"
+
+    - name: Copy download script
+      copy:
+        src: ../scripts/download.sh
+        dest: /usr/local/bin/download
+        mode: "0755"
+
+    - name: Download models
+      shell: download "{{ item.url }}" "{{ model_path }}/{{ item.dest }}"
+      args:
+        executable: /bin/bash
+      async: "{{ item.async | default(600) }}"
+      poll: 60
+      loop:
+        - dest: diffusion_models/Wan2_2-I2V-A14B-HIGH_fp8_e4m3fn_scaled_KJ.safetensors
+          url: https://huggingface.co/Kijai/WanVideo_comfy_fp8_scaled/resolve/main/I2V/Wan2_2-I2V-A14B-HIGH_fp8_e4m3fn_scaled_KJ.safetensors
+          async: 7200
+        - dest: diffusion_models/Wan2_2-I2V-A14B-LOW_fp8_e4m3fn_scaled_KJ.safetensors
+          url: https://huggingface.co/Kijai/WanVideo_comfy_fp8_scaled/resolve/main/I2V/Wan2_2-I2V-A14B-LOW_fp8_e4m3fn_scaled_KJ.safetensors
+          async: 7200
+        - dest: loras/high_noise_model.safetensors
+          url: https://huggingface.co/lightx2v/Wan2.2-Lightning/resolve/main/Wan2.2-I2V-A14B-4steps-lora-rank64-Seko-V1/high_noise_model.safetensors
+        - dest: loras/low_noise_model.safetensors
+          url: https://huggingface.co/lightx2v/Wan2.2-Lightning/resolve/main/Wan2.2-I2V-A14B-4steps-lora-rank64-Seko-V1/low_noise_model.safetensors
+        - dest: clip_vision/clip_vision_h.safetensors
+          url: https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/clip_vision/clip_vision_h.safetensors
+        - dest: text_encoders/umt5-xxl-enc-bf16.safetensors
+          url: https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/umt5-xxl-enc-bf16.safetensors
+          async: 3600
+        - dest: vae/Wan2_1_VAE_bf16.safetensors
+          url: https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Wan2_1_VAE_bf16.safetensors
+
+    - name: Final sizes and disk space
+      shell: du -sh {{ model_path }}/* && df -h /runpod-volume
+      register: final_sizes
+    - debug:
+        msg: "{{ final_sizes.stdout_lines }}"
